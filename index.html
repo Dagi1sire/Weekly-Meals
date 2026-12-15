@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meklit's Meals</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f7f1;--card:#fff;--ink:#183028;--soft:#587067;--line:#d5e2d8;--green:#1f7a54;--done:#e0f1e5;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a16;--card:#18251f;--ink:#e8f2ec;--soft:#9db5a9;--line:#2c3f35;--green:#6fd0a0;--done:#1d3a2c;--on:#0e1c15}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a16;--card:#18251f;--ink:#e8f2ec;--soft:#9db5a9;--line:#2c3f35;--green:#6fd0a0;--done:#1d3a2c;--on:#0e1c15}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic",Nyala,sans-serif;line-height:1.6}
+main{max-width:30rem;margin:auto;padding:1.25rem 1rem}
+h1{font-size:1.5rem;font-weight:800;margin:0 0 1rem}
+nav{display:grid;grid-template-columns:repeat(7,1fr);gap:.35rem}
+button{font:inherit;color:inherit;cursor:pointer}
+nav button{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.35rem 0;font-weight:600;font-size:.8rem;line-height:1.4}
+nav button.full{background:var(--done);border-color:var(--green)}
+nav button.today{border:2px solid var(--green)}
+nav button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on)}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin:1.25rem 0 .6rem}
+h2{margin:0;font-size:1.2rem}
+.head span{color:var(--soft);font-size:.9rem}
+.meal{display:flex;gap:.9rem;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1rem;margin-bottom:.6rem}
+.meal[aria-pressed="true"]{background:var(--done);border-color:var(--green)}
+.tick{flex:none;width:1.8rem;height:1.8rem;border:2px solid var(--green);border-radius:50%;display:grid;place-items:center;font-weight:800}
+.meal[aria-pressed="true"] .tick{background:var(--green);color:var(--on)}
+.meal b{display:block;color:var(--green);font-size:.9rem}
+.hero{background:var(--green);color:var(--on);border-radius:1.25rem;padding:1.1rem 1.2rem}
+.hero p{margin:0}.hero strong{display:block;font-size:1.45rem;line-height:1.45;margin:.2rem 0}
+.date{color:var(--soft);margin:-.8rem 0 1rem}
+.meal.now{border:3px solid var(--green)}
+.meal:disabled{cursor:default;color:var(--ink)}.meal:disabled .tick{border-color:var(--line)}
+.next{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem;color:var(--soft);font-size:.95rem}
+#flower{display:block;width:8rem;margin:0 auto .75rem}
+#flower ellipse{fill:var(--card);stroke:#d9548a;stroke-width:2;transition:fill .4s}
+#flower ellipse.on{fill:#f283ad}
+.bit{position:fixed;left:50%;top:50%;font-size:1.6rem;pointer-events:none;animation:fly 1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(180deg);opacity:0}}
+#toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));max-width:22rem;margin:auto;background:var(--ink);color:var(--bg);text-align:center;border-radius:999px;padding:.6rem 1rem;font-weight:600}
+#toast:empty{display:none}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Hi Meklit 🌸</h1>
+<p class="date" id="date"></p>
+<svg id="flower" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="25" rx="17" ry="23"/><ellipse cx="75" cy="50" rx="23" ry="17"/><ellipse cx="50" cy="75" rx="17" ry="23"/><ellipse cx="25" cy="50" rx="23" ry="17"/><circle cx="50" cy="50" r="13" fill="#f5b82e"/></svg>
+<section class="hero" id="hero" aria-live="polite"></section>
+<div class="head"><h2 id="title"></h2><span id="count" aria-live="polite"></span></div>
+<div id="meals"></div>
+<div class="next" id="next"></div>
+<div class="head"><h2>This week</h2><span id="garden"></span></div>
+<nav id="days" aria-label="This week"></nav>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const names=["Breakfast","Lunch","Snack","Dinner"];
+const plan=[
+["2 እንቁላል፣ ዳቦ፣ ወተትና ሙዝ","እንጀራ፣ ሽሮ፣ አቮካዶ","ዮገርትና ኦቾሎኒ","ሩዝና ዶሮ በማንኛዉም ስጋ መተካት ይቻላል"],
+["ፉል፣ ዳቦና ወተት","እንጀራ፣ ቀይ ስጋ ወጥ","ሙዝና የዱባ ፍሬ","ድንችና 2 እንቁላል"],
+["ገንፎ ከወተት ጋር","እንጀራ፣ ምስር ወጥ፣ አቮካዶ","ዮገርትና ሙዝ","ፓስታና ዶሮ"],
+["እንቁላል፣ ዳቦና ወተት","እንጀራ፣ ባቄላ ወጥ","አቮካዶና ኦቾሎኒ","ሩዝና ዓሳ"],
+["እንጀራና ሽሮ","እንጀራ፣ ዶሮ ወጥ","ወተትና ሙዝ","ድንች፣ እንቁላልና አትክልት"],
+["ፉልና ዳቦ","ሩዝ፣ ስጋና አትክልት","ዮገርትና የዱባ ፍሬ","እንጀራና ሽሮ"],
+["ገንፎ፣ ወተትና ሙዝ የእህል ወይ የቡላ","እንጀራ፣ በላይ የተጨመረ የስጋ ወጥ","አቮካዶና ኦቾሎኒ","ፓስታና እንቁላል"]];
+const week=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const KEY="meal-ticks-by-date";
+const icons=["🍳","🍲","🥜","🌙"];
+const cheers=["Well done, Meklit! 👏","So good! 💚","Keep going! ✨","Your flower bloomed! 🌸"];
+let hide;
+function cheer(i,c){
+document.getElementById("toast").textContent=cheers[c===4?3:i%3];
+clearTimeout(hide);hide=setTimeout(()=>document.getElementById("toast").textContent="",2500);
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+for(let p=0;p<(c===4?30:8);p++){const e=document.createElement("span");e.className="bit";e.textContent=["🌸","✨","💚",icons[i]][p%4];e.style.setProperty("--x",(Math.random()*300-150)+"px");e.style.setProperty("--y",(Math.random()*400-200)+"px");document.body.append(e);setTimeout(()=>e.remove(),1000)}
+}
+let done={};
+try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const $=id=>document.getElementById(id);
+const today=()=>(new Date().getDay()+6)%7;
+const dateOf=d=>{const x=new Date();x.setDate(x.getDate()-today()+d);return x};
+const key=(d,i)=>dateOf(d).toDateString()+"-"+i;
+const count=d=>names.filter((_,i)=>done[key(d,i)]).length;
+const slot=()=>{const h=new Date().getHours();return h<10?0:h<15?1:h<18?2:3};
+let day=today(),seen=new Date().toDateString();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}}
+function button(html,pressed,cls,fn){const b=document.createElement("button");b.innerHTML=html;b.className=cls;b.setAttribute("aria-pressed",pressed);b.onclick=fn;return b}
+function draw(){
+const t=today();
+if(seen!==new Date().toDateString()){seen=new Date().toDateString();day=t}
+let date=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+$("date").textContent=date;
+let n=slot();while(n<4&&done[key(t,n)])n++;
+$("hero").innerHTML=n<4?`<p>${n===slot()?"Now":"Up next"}: ${names[n]}</p><strong>${plan[t][n]}</strong>`:`<strong>All done for today 🎉</strong><p>Rest well</p>`;
+$("title").textContent=day===t?"Today":week[day];
+$("count").textContent=count(day)+" / 4";
+$("meals").replaceChildren(...plan[day].map((m,i)=>{const k=key(day,i),b=button(`<span class="tick">${done[k]?"✓":""}</span><span><b>${icons[i]} ${names[i]}</b>${m}</span>`,!!done[k],"meal"+(day===t&&i===n?" now":""),()=>{done[k]=!done[k];save();draw();if(done[k])cheer(i,count(day))});b.disabled=day>t;return b}));
+document.querySelectorAll("#flower ellipse").forEach((e,i)=>e.classList.toggle("on",!!done[key(t,i)]));
+$("garden").textContent="🌸 "+week.filter((_,d)=>count(d)===4).length+" / 7";
+const nx=(day+1)%7;
+$("next").textContent=(day===t?"Tomorrow":week[nx])+" to prepare: "+plan[nx].join(" · ");
+$("days").replaceChildren(...week.map((w,d)=>button(`${w.slice(0,3)}<br>${count(d)===4?"🌸":count(d)+"/4"}`,d===day,(count(d)===4?"full":"")+(d===t?" today":""),()=>{day=d;draw();scrollTo({top:0,behavior:"smooth"})})));
+}
+draw();
+document.addEventListener("visibilitychange",draw);
+setInterval(draw,60000);
+</script>
+</body>
+</html>
