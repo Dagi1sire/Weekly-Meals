@@ -40,6 +40,18 @@ h2{margin:0;font-size:1.2rem}
 @keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(180deg);opacity:0}}
 #toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));max-width:22rem;margin:auto;background:var(--ink);color:var(--bg);text-align:center;border-radius:999px;padding:.6rem 1rem;font-weight:600}
 #toast:empty{display:none}
+.water{display:grid;grid-template-columns:repeat(8,1fr);gap:.2rem}
+.drop{background:none;border:0;font-size:1.5rem;padding:.2rem 0;opacity:.25;filter:grayscale(1);transition:opacity .2s}
+.drop[aria-pressed="true"]{opacity:1;filter:none}
+.drop:disabled{cursor:default}
+details{margin-top:1.5rem}
+summary{display:flex;justify-content:space-between;align-items:baseline;cursor:pointer;font-weight:700;font-size:1.2rem;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span+span{color:var(--soft);font-size:.9rem;font-weight:400}
+.hint{color:var(--soft);font-size:.9rem;margin:.4rem 0 .8rem}
+.item{padding:.6rem 1rem}
+.item small{display:block;color:var(--soft);font-size:.8rem}
+.item[aria-pressed="true"]>span:last-child{text-decoration:line-through;opacity:.6}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
 </style>
 </head>
@@ -52,8 +64,11 @@ h2{margin:0;font-size:1.2rem}
 <div class="head"><h2 id="title"></h2><span id="count" aria-live="polite"></span></div>
 <div id="meals"></div>
 <div class="next" id="next"></div>
+<div class="head"><h2>Water</h2><span id="wcount"></span></div>
+<div class="water" id="water"></div>
 <div class="head"><h2>This week</h2><span id="garden"></span></div>
 <nav id="days" aria-label="This week"></nav>
+<details id="shop"><summary><span>Shopping list</span><span id="scount"></span></summary><p class="hint">Based on this week's meals. Tick items off as you buy them.</p><div id="items"></div></details>
 </main>
 <div id="toast" role="status"></div>
 <script>
@@ -71,12 +86,14 @@ const KEY="meal-ticks-by-date";
 const icons=["🍳","🍲","🥜","🌙"];
 const cheers=["Well done, Meklit! 👏","So good! 💚","Keep going! ✨","Your flower bloomed! 🌸"];
 let hide;
+function toast(m){document.getElementById("toast").textContent=m;clearTimeout(hide);hide=setTimeout(()=>document.getElementById("toast").textContent="",2500)}
 function cheer(i,c){
-document.getElementById("toast").textContent=cheers[c===4?3:i%3];
-clearTimeout(hide);hide=setTimeout(()=>document.getElementById("toast").textContent="",2500);
+toast(cheers[c===4?3:i%3]);
 if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 for(let p=0;p<(c===4?30:8);p++){const e=document.createElement("span");e.className="bit";e.textContent=["🌸","✨","💚",icons[i]][p%4];e.style.setProperty("--x",(Math.random()*300-150)+"px");e.style.setProperty("--y",(Math.random()*400-200)+"px");document.body.append(e);setTimeout(()=>e.remove(),1000)}
 }
+const foods=[["እንቁላል","Eggs"],["ዳቦ","Bread"],["ወተት","Milk"],["ሙዝ","Banana"],["እንጀራ","Injera"],["ሽሮ","Shiro"],["አቮካዶ","Avocado"],["ዮገርት","Yogurt"],["ኦቾሎኒ","Peanuts"],["የዱባ ፍሬ","Pumpkin seeds"],["ሩዝ","Rice"],["ዶሮ","Chicken"],["ስጋ","Meat"],["ዓሳ","Fish"],["ፉል","Ful"],["ድንች","Potatoes"],["አትክልት","Vegetables"],["ምስር","Lentils"],["ባቄላ","Broad beans"],["ፓስታ","Pasta"],["ገንፎ","Porridge"]];
+const uses=f=>plan.flat().filter(m=>m.replace("በማንኛዉም ስጋ መተካት ይቻላል","").includes(f[0])).length;
 let done={};
 try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const $=id=>document.getElementById(id);
@@ -100,6 +117,12 @@ $("count").textContent=count(day)+" / 4";
 $("meals").replaceChildren(...plan[day].map((m,i)=>{const k=key(day,i),b=button(`<span class="tick">${done[k]?"✓":""}</span><span><b>${icons[i]} ${names[i]}</b>${m}</span>`,!!done[k],"meal"+(day===t&&i===n?" now":""),()=>{done[k]=!done[k];save();draw();if(done[k])cheer(i,count(day))});b.disabled=day>t;return b}));
 document.querySelectorAll("#flower ellipse").forEach((e,i)=>e.classList.toggle("on",!!done[key(t,i)]));
 $("garden").textContent="🌸 "+week.filter((_,d)=>count(d)===4).length+" / 7";
+const wk=dateOf(day).toDateString()+"-w",w=done[wk]||0;
+$("wcount").textContent=w+" / 8";
+$("water").replaceChildren(...Array.from({length:8},(_,g)=>{const b=button("💧",g<w,"drop",()=>{const nw=w===g+1?g:g+1;done[wk]=nw;save();draw();if(nw===8)toast("Water goal reached! 💧")});b.disabled=day>t;b.setAttribute("aria-label","Glass "+(g+1));return b}));
+const mon=dateOf(0).toDateString(),sk=f=>"shop-"+mon+"-"+f[0];
+$("scount").textContent=foods.filter(f=>done[sk(f)]).length+" / "+foods.length;
+$("items").replaceChildren(...foods.map(f=>button(`<span class="tick">${done[sk(f)]?"✓":""}</span><span>${f[0]} · ${f[1]}<small>${uses(f)} meals</small></span>`,!!done[sk(f)],"meal item",()=>{done[sk(f)]=!done[sk(f)];save();draw()})));
 const nx=(day+1)%7;
 $("next").textContent=(day===t?"Tomorrow":week[nx])+" to prepare: "+plan[nx].join(" · ");
 $("days").replaceChildren(...week.map((w,d)=>button(`${w.slice(0,3)}<br>${count(d)===4?"🌸":count(d)+"/4"}`,d===day,(count(d)===4?"full":"")+(d===t?" today":""),()=>{day=d;draw();scrollTo({top:0,behavior:"smooth"})})));
